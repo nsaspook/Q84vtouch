@@ -59,6 +59,18 @@ int32_t ccmode = 0, sequence = 0, ovrelay = 0, chrelay = 0;
 static const char *const FW_Date = __DATE__;
 static const char *const FW_Time = __TIME__;
 
+/*
+ * for MQTTClient reconnect
+ */
+struct ha_flag_type ha_flag_vars_ss = {
+	.runner = false,
+	.rec_ok = false,
+	.var_update = 0,
+	.reconnect = false,
+	.connection_error = 0,
+};
+
+
 void timer_callback(int32_t);
 void delivered(void *, MQTTClient_deliveryToken);
 int32_t msgarrvd(void *, char *, int, MQTTClient_message *);
@@ -191,6 +203,7 @@ static void print_usage(char *prg)
 static void print_frame(canid_t id, const uint8_t *data, int dlc, int inc_data)
 {
 	int32_t i;
+	int32_t client_status = MQTTCLIENT_SUCCESS;
 
 	if (print_hex) {
 		printf("%04x: ", id);
@@ -327,7 +340,12 @@ static void print_frame(canid_t id, const uint8_t *data, int dlc, int inc_data)
 				pubmsg.qos = QOS;
 				pubmsg.retained = 0;
 				deliveredtoken = 0;
-				MQTTClient_publishMessage(client, TOPIC_P, &pubmsg, &mtoken);
+
+				if ((client_status = MQTTClient_publishMessage(client, TOPIC_P, &pubmsg, &mtoken)) != MQTTCLIENT_SUCCESS) {
+					ha_flag_vars_ss.connection_error++;
+					fprintf(fout, "%s MQTTClient_publishMessage error: %d\r\n", log_time(false), client_status);
+					fflush(fout);
+				}
 				// a busy, wait loop for the async delivery thread to complete
 				{
 					uint32_t waiting = 0;
@@ -579,6 +597,28 @@ static int can_echo_gen(void)
 	}
 
 	while (running) {
+
+		/*
+		 * MQTTClient reconnect
+		 */
+		if (ha_flag_vars_ss.connection_error > 3) {
+			if (ha_flag_vars_ss.reconnect == false) {
+				ha_flag_vars_ss.reconnect = true;
+				fprintf(fout, "%s Trying to reconnect MQTTClient.\r\n", log_time(false));
+				fflush(fout);
+				//				bmc_mqtt_init(false);
+				ha_flag_vars_ss.reconnect_retrys++;
+			} else {
+				if (ha_flag_vars_ss.connection_retry++ > 10) {
+					ha_flag_vars_ss.reconnect = false;
+					ha_flag_vars_ss.connection_error = 0;
+					ha_flag_vars_ss.connection_retry = 0;
+					fprintf(fout, "%s MQTTClient retry reconnection.\r\n", log_time(false));
+					fflush(fout);
+				}
+			}
+		}
+
 		if (unprocessed < inflight_count) {
 			/* still send messages */
 			tx_frames[send_pos].len = msg_len;

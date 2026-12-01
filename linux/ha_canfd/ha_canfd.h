@@ -53,7 +53,7 @@ extern "C" {
 #define HR_SEC  3600
 #define DAY_SEC  HR_SEC*24
 
-#define LOG_VERSION     "v1.18"
+#define LOG_VERSION     "v1.19"
 #define MQTT_VERSION    "V3.11"
 #ifdef __amd64
 #define ADDRESS         "tcp://10.1.1.172:1883"
@@ -64,6 +64,12 @@ extern "C" {
 #define TOPIC_P         "mateq84/data/solar"
 #define TOPIC_S         "mateq84/data/solar/sub"
 #define PGE_ZERO
+
+	struct ha_flag_type {
+		volatile bool runner, rec_ok, reconnect;
+		volatile int32_t ha_id, connection_error, connection_retry, reconnect_retrys;
+		volatile int32_t var_update, energy_mode;
+	};
 
 	static const uint32_t QOS = 2;
 	static const uint32_t TIMEOUT = 10000L;
