@@ -76,6 +76,9 @@ extern "C" {
 	static const uint32_t SPACING_USEC = 500 * 1000;
 	static const uint32_t MQTT_TIMEOUT = 150;
 
+	static const uint32_t MQTT_ERRORS = 3;
+	static const uint32_t MQTT_RETRYS = 10;
+
 	static const double E_MONTH = 2266.0f; // Kwh
 	static const double G_MONTH = 1000.0f; // kWh
 	static const double E_DAYS = 31.0f;

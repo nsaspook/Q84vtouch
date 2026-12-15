@@ -584,6 +584,7 @@ static int can_echo_gen(void)
 	int send_pos = 0, recv_rx_pos = 0, recv_tx_pos = 0, unprocessed = 0, loops = 0;
 	int err = 0;
 	time_t t, timeofs;
+	int32_t rc;
 
 	tx_frames = calloc(inflight_count, sizeof(* tx_frames));
 	if (!tx_frames) {
@@ -601,15 +602,24 @@ static int can_echo_gen(void)
 		/*
 		 * MQTTClient reconnect
 		 */
-		if (ha_flag_vars_ss.connection_error > 3) {
+		if (ha_flag_vars_ss.connection_error > MQTT_ERRORS) {
 			if (ha_flag_vars_ss.reconnect == false) {
 				ha_flag_vars_ss.reconnect = true;
 				fprintf(fout, "%s Trying to reconnect MQTTClient.\r\n", log_time(false));
 				fflush(fout);
-				//				bmc_mqtt_init(false);
+				MQTTClient_create(&client, ADDRESS, CLIENTID, MQTTCLIENT_PERSISTENCE_NONE, NULL);
+				conn_opts.keepAliveInterval = 20;
+				conn_opts.cleansession = 1;
+
+				MQTTClient_setCallbacks(client, NULL, connlost, msgarrvd, delivered);
+				if ((rc = MQTTClient_connect(client, &conn_opts)) != MQTTCLIENT_SUCCESS) {
+					fprintf(fout, "Failed to connect, return code %d\n", rc);
+				}
+
+				MQTTClient_subscribe(client, TOPIC_S, QOS);
 				ha_flag_vars_ss.reconnect_retrys++;
 			} else {
-				if (ha_flag_vars_ss.connection_retry++ > 10) {
+				if (ha_flag_vars_ss.connection_retry++ > MQTT_RETRYS) {
 					ha_flag_vars_ss.reconnect = false;
 					ha_flag_vars_ss.connection_error = 0;
 					ha_flag_vars_ss.connection_retry = 0;
